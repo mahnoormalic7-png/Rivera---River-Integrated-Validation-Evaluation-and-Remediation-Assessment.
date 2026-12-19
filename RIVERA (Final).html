@@ -1,0 +1,238 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RIVERA: river DO and dilution model</title>
+<meta name="claude:search" content="General dissolved oxygen model for a river with several waste discharges: segmented river map with gauges and outfalls, modified Streeter-Phelps DO profile, and a dilution search for the smallest clean-water flow that keeps DO above a target in the dry season. Also called RIVERA.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#eaf1f8;--card:#fff;--ink:#10243a;--mut:#46607a;--line:#c7d6e5;--acc:#0a63b0;--hd:#0a3a66;--hd2:#087f8c;--onacc:#fff;--ok:#1a7f45;--bad:#c0392b;--okbg:#dcf3e6;--badbg:#f9dcd8}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#08131d;--card:#0f2030;--ink:#e8f1f8;--mut:#9db3c4;--line:#24405a;--acc:#5cb8ff;--hd:#9be0ff;--hd2:#3fd9c6;--onacc:#06121c;--ok:#4cc58a;--bad:#ee7b6c;--okbg:#14382a;--badbg:#4a2420}}
+:root[data-theme="dark"]{--bg:#08131d;--card:#0f2030;--ink:#e8f1f8;--mut:#9db3c4;--line:#24405a;--acc:#5cb8ff;--hd:#9be0ff;--hd2:#3fd9c6;--onacc:#06121c;--ok:#4cc58a;--bad:#ee7b6c;--okbg:#14382a;--badbg:#4a2420}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px 14px 40px}h1{font:700 38px/1.1 Georgia,serif;letter-spacing:1.5px;margin:0;color:var(--hd);background:linear-gradient(90deg,var(--hd),var(--hd2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}h2{font:700 18px Georgia,serif;margin:14px 0 8px;color:var(--hd);border-left:4px solid var(--hd2);padding-left:9px}h2:first-child{margin-top:0}
+.s,.w{color:var(--mut);font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--hd2);border-radius:10px;padding:14px;margin-bottom:14px;box-shadow:0 1px 4px #0a3a6614}th{color:var(--hd)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.tabs button{background:none;color:var(--hd);font-weight:600}.tabs button.on{background:linear-gradient(90deg,var(--acc),var(--hd2));color:#fff;border-color:transparent}
+button{font:inherit;padding:6px 12px;border-radius:8px;border:1px solid var(--acc);background:var(--acc);color:var(--onacc);cursor:pointer}button.b{background:none;color:var(--acc)}
+input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 8px;max-width:100%;height:34px}input:focus,select:focus{border-color:var(--acc);outline:2px solid color-mix(in srgb,var(--acc) 30%,transparent);outline-offset:0}sub{line-height:0;font-size:.75em}
+.x{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:4px 5px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}td.n,th.n{text-align:right}
+
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:8px 0}.kv div{border:1px solid var(--line);border-radius:8px;padding:6px 9px}.kv b{display:block;font-size:18px;color:var(--hd)}.kv span{font-size:12px;color:var(--mut)}
+.v{padding:10px 12px;border-radius:8px;font-weight:600;margin:8px 0}.v.ok{background:var(--okbg);color:var(--ok)}.v.bad{background:var(--badbg);color:var(--bad)}.v.nt{background:var(--okbg);color:var(--ink);font-weight:400}
+.h{display:none}.cw{position:relative;height:340px}.nav{display:flex;justify-content:space-between;gap:10px;margin-top:14px}
+#mapw{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line)}#map{display:block;width:100%;height:560px;cursor:grab;touch-action:none}
+#tip{position:absolute;pointer-events:none;background:var(--card);color:var(--ink);border:1px solid var(--acc);border-radius:8px;padding:7px 10px;font-size:12px;max-width:270px;display:none;box-shadow:0 2px 8px #0004}
+.mb{position:absolute;top:8px;left:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.mb button{padding:4px 10px;font-size:13px}.mb label{background:var(--card);padding:2px 8px;border-radius:8px;font-size:12px;border:1px solid var(--line)}
+
+/* ---- input layout ---- */
+.fgrp{border:1px solid var(--line);border-radius:10px;padding:10px 14px 14px;margin:0 0 12px;background:var(--bg)}
+.fgrp h3{margin:0 0 10px;font:700 12px "Segoe UI",system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--hd2)}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px 16px;align-items:end}
+.g label{display:flex;flex-direction:column;justify-content:flex-end;gap:5px;font-size:12px;font-weight:600;line-height:1.3;color:var(--mut)}
+.g label>span{display:block;min-height:2.6em}.g label.w2{grid-column:span 2}.g input,.g select,.g button{width:100%;height:36px}.g button{white-space:normal;line-height:1.15;padding:3px 10px}
+#rt,#dt,#gt{border:1px solid var(--line);border-radius:8px;border-collapse:separate;border-spacing:0;overflow:hidden}
+#rt{min-width:940px}#dt{min-width:960px}#gt{max-width:520px}
+#rt th,#dt th,#gt th{background:var(--bg);color:var(--hd);font-size:12px;font-weight:700;text-align:center;vertical-align:middle;white-space:nowrap;padding:7px 6px}
+#rt td,#dt td,#gt td{padding:5px 4px;text-align:center}
+#rt td:first-child{font-weight:700;color:var(--hd)}
+#rt tr:last-child td,#dt tr:last-child td,#gt tr:last-child td{border-bottom:0}
+#rt input,#dt input,#gt input,#dt select{width:100%;min-width:62px;height:32px;padding:3px 6px}
+#rt input[type=number],#dt input[type=number],#gt input[type=number]{text-align:right}
+#dt td:nth-child(1) input,#gt td:nth-child(1) input{min-width:150px;text-align:left}#dt td:nth-child(2) select{min-width:118px}
+button[data-del]{padding:0;width:30px;height:30px;line-height:1;border-color:var(--bad);color:var(--bad);background:none;font-size:16px}button[data-del]:hover{background:var(--badbg)}
+button[data-add]{margin-top:10px;border-style:dashed;font-weight:600}
+@media (max-width:520px){.g label>span{min-height:0}.g label.w2{grid-column:1/-1}}
+li{margin-bottom:4px}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style></head><body><main>
+<h1>RIVERA</h1>
+<p style="margin:2px 0 6px;font:700 17px Georgia,serif;color:var(--hd2);letter-spacing:.3px">River Integrated Validation, Evaluation and Remediation Assessment</p>
+<p class="s">A steady-state, one-dimensional dissolved oxygen model for a river that receives several waste discharges. It follows the oxygen balance from the upstream end to the downstream end, then finds the smallest flow of clean water that keeps DO at or above your target along the whole river.</p>
+<div class="tabs" id="tabs"></div>
+
+<section id="t0" class="card"><h2>River map: reaches, gauges and discharges</h2>
+<div id="slot0"><div id="mapw"><canvas id="map"></canvas><div id="tip"></div>
+<div class="mb"><button id="zr">Zoom to Ravi</button><button id="zp">Pakistan</button><button id="b3">3D view</button><label id="rl" class="h">Rotate <input type="range" id="rot" min="-180" max="180" value="0"></label></div></div></div>
+<p class="w">Scroll or pinch to zoom, drag to pan, hover a symbol or the river for details. The river is split into your reaches (ticks mark the reach limits) and coloured by model DO once the inputs are complete. The river is the River Ravi (Siphon at 0 km to Balloki Headworks at 98.7 km) split into its nine reaches, with white ticks at the reach limits. River colour = model DO (green = high, red = low; the colour scale runs from the lowest to the highest DO in the results, shown in the legend). The outline is a drawn schematic, not satellite imagery.</p><div class="nav" id="nv0"></div></section>
+
+<section id="t1" class="card h"><h2>Inputs</h2>
+<div class="v nt">Use dry-season data. Dilution is only needed in the dry season (about 8 months of the year); in the other months, monsoon flow already dilutes the river.</div><div id="warn"></div>
+<h2>River and headwater</h2><div id="pg"></div>
+<h2>Reaches</h2><p class="w">Reaches run in order from the upstream end; enter the end of each one (the last ends at the river length). Hydraulics: U = aQ<sup>b</sup> (m/s) and H = cQ<sup>d</sup> (m) with Q in m³/s. The second set is optional and is used at or above the switch flow.</p><div class="x"><table id="rt"></table></div><button class="b" data-add="R">+ Add reach</button>
+<h2>Discharges and inflows</h2><div class="x"><table id="dt"></table></div><button class="b" data-add="D">+ Add discharge</button>
+<h2>Gauging stations (map only)</h2><div class="x"><table id="gt"></table></div><button class="b" data-add="G">+ Add gauge</button>
+<div class="nav" id="nv1"></div></section>
+
+<section id="t2" class="card h"><h2>DO calculation (no dilution)</h2><div id="m2"></div><div class="cw" id="w2"><canvas id="c2"></canvas></div><div class="x" id="p2"></div><details style="margin-top:14px"><summary>Model equations</summary><div class="x"><table><tr><th>Quantity</th><th>Equation</th><th>Notes</th></tr><tr><td><b>Hydraulics</b></td><td>U = a·Q<sup>b</sup> &nbsp;&nbsp; H = c·Q<sup>d</sup></td><td>U in m/s, H in m, Q in m³/s. The second constant set is used at or above the switch flow.</td></tr><tr><td><b>Travel time</b></td><td>t = Δx × 1000 / (U × 86,400)</td><td>t in days, Δx in km.</td></tr><tr><td><b>Temperature correction</b></td><td>K(T) = K<sub>20</sub> · θ<sup>(T − 20)</sup></td><td>θ<sub>c</sub> = 1.047 (CBOD), θ<sub>n</sub> = 1.08 (NBOD), θ<sub>a</sub> = 1.024 (reaeration).</td></tr><tr><td><b>Saturation DO</b></td><td>C<sub>s</sub> = 14.652 − 0.41022·T + 0.007991·T² − 0.000077774·T³</td><td>T in °C, C<sub>s</sub> in mg/L.</td></tr><tr><td><b>Reaeration (default, O’Connor–Dobbins)</b></td><td>K<sub>a,20</sub> = 3.93 · U<sup>0.5</sup> / H<sup>1.5</sup></td><td>Then K<sub>a</sub> = K<sub>a,20</sub> · 1.024<sup>(T − 20)</sup>.</td></tr><tr><td><b>Other reaeration options</b></td><td>Churchill: 5.026·U / H<sup>1.67</sup><br>Owens–Gibbs: 5.32·U<sup>0.67</sup> / H<sup>1.85</sup><br>Bennett–Rathbun: 5.5773·U<sup>0.607</sup> / H<sup>1.689</sup></td><td>Selected in the Inputs tab.</td></tr><tr><td><b>Bed activity (η)</b></td><td>K<sub>c</sub>(T) = (K<sub>c</sub> + η·U/H) · θ<sub>c</sub><sup>(T − 20)</sup> &nbsp;&nbsp; K<sub>n</sub>(T) = (K<sub>n</sub> + η·U/H) · θ<sub>n</sub><sup>(T − 20)</sup></td><td>η is set per reach. Use η = 0 for no bed effect.</td></tr><tr><td><b>Mixing at each inflow</b></td><td>C<sub>new</sub> = (Q<sub>river</sub>·C<sub>river</sub> + Q<sub>in</sub>·C<sub>in</sub>) / (Q<sub>river</sub> + Q<sub>in</sub>)</td><td>Applied to DO, L<sub>c</sub> and L<sub>n</sub>. Q<sub>new</sub> = Q<sub>river</sub> + Q<sub>in</sub>. K<sub>c</sub> and K<sub>n</sub> are weighted by the CBOD and NBOD loads (Q·L).</td></tr><tr><td><b>DO deficit</b></td><td>D = C<sub>s</sub> − DO</td><td></td></tr><tr><td><b>CBOD decay</b></td><td>L<sub>c</sub>(t) = L<sub>c0</sub> · e<sup>(−K<sub>c</sub>·t)</sup></td><td></td></tr><tr><td><b>NBOD decay</b></td><td>L<sub>n</sub>(t) = L<sub>n0</sub> · e<sup>(−K<sub>n</sub>·t)</sup></td><td></td></tr><tr><td><b>Modified Streeter–Phelps</b></td><td>D(t) = D<sub>0</sub>·e<sup>(−K<sub>a</sub>·t)</sup> + [K<sub>c</sub>·L<sub>c0</sub> / (K<sub>a</sub> − K<sub>c</sub>)]·(e<sup>(−K<sub>c</sub>·t)</sup> − e<sup>(−K<sub>a</sub>·t)</sup>) + [K<sub>n</sub>·L<sub>n0</sub> / (K<sub>a</sub> − K<sub>n</sub>)]·(e<sup>(−K<sub>n</sub>·t)</sup> − e<sup>(−K<sub>a</sub>·t)</sup>)</td><td>DO = C<sub>s</sub> − D, kept between 0 and C<sub>s</sub>. Rates in day<sup>−1</sup>. Passed to the next node.</td></tr><tr><td><b>Minimum dilution flow</b></td><td>Bisection between 0 and Q<sub>dil,max</sub> until the interval is 0.01 m³/s or less</td><td>Smallest Q<sub>dil</sub> for which the lowest DO along the river is at or above the target.</td></tr><tr><td><b>Dilution ratio</b></td><td>Q<sub>dil</sub> / Q<sub>w</sub></td><td>Q<sub>w</sub> = total wastewater flow.</td></tr></table></div></details><div class="nav" id="nv2"></div></section>
+
+<section id="t3" class="card h"><h2>Dilution</h2><p class="w">Clean water of the quality below is added; the model finds the smallest flow that keeps DO at or above the target everywhere.</p><div id="ds"></div><div id="m4"></div><div class="cw" id="w4"><canvas id="c4"></canvas></div><div class="nav" id="nv3"></div></section>
+
+<section id="t4" class="card h"><h2>Results</h2><div id="m5"></div><h2>River map: baseline and with dilution</h2><label style="display:inline-flex;gap:6px;align-items:center;margin-bottom:8px;padding:4px 12px;border:1px solid var(--hd2);border-radius:16px;font-weight:600;color:var(--hd);cursor:pointer"><input type="checkbox" id="sd" checked> show with dilution</label><div id="slot4"></div><p class="w">Tick or untick “show with dilution” to compare the river as it is now with the river after adding the smallest dilution flow that meets the DO target. Both views use one colour scale (lowest DO red, highest green), so the colours can be compared directly.</p><div class="x" id="p5"></div>
+<h2>Limitations</h2><ul>
+<li>Steady state and one-dimensional, with complete mixing at each discharge; no mixing zone, dispersion or time variation.</li>
+<li>Photosynthesis, respiration and sediment oxygen demand are not included.</li>
+<li>Hydraulic constants hold only within the flow range they were fitted for; outside it, velocity and depth (and so Ka and travel time) are extrapolated.</li>
+<li>Bottle BOD rates are adjusted to river rates only through η and the temperature factors; Ka depends on the formula chosen and can change results a lot.</li>
+<li>Rates do not slow down when DO is very low. Once DO reaches zero, results are indicative only.</li>
+<li>Dilution lowers concentrations but does not remove the pollution load. It also needs a clean water source and a way to deliver it in the dry season, which this model does not check.</li>
+<li>Dilution flow is found for one fixed set of dry-season inputs; it does not cover changes in effluent quality, temperature or flow over the season.</li>
+<li>Without field DO measurements the results cannot be checked; compare them with your own data before relying on them.</li></ul>
+<div class="nav" id="nv4"></div></section>
+
+<script>
+const $=i=>document.getElementById(i),cl=(x,a,b)=>Math.max(a,Math.min(b,x)),f2=v=>isFinite(v)?v.toFixed(2):"–";
+function newR(){return{end:NaN,a1:NaN,b1:NaN,c1:NaN,d1:NaN,a2:NaN,b2:NaN,c2:NaN,d2:NaN,eta:NaN}}
+function newD(){return{n:"",type:"W",km:NaN,Q:NaN,Lc:NaN,Ln:NaN,Kc:NaN,Kn:NaN,DO:NaN}}
+function newG(){return{n:"",km:NaN}}
+// Pre-loaded with the River Ravi validation survey (Haider & Ali 2010), the same data as model 1. Clear or overwrite any value on the Inputs tab.
+const S={"name":"River Ravi","L":98.7,"T":25.5,"tgt":5,"dx":0.5,"Qh":481.3,"DOh":7,"Lch":3,"Lnh":20,"Kch":0.2,"Knh":0.1,"Qsw":283,"kaf":"od","R":[{"end":26.1,"a1":0.01,"b1":0.79,"c1":0.8,"d1":0.02,"a2":18.28,"b2":-0.62,"c2":0.02,"d2":0.61,"eta":0.17},{"end":27.9,"a1":0.01,"b1":0.84,"c1":1.04,"d1":0.02,"a2":0.05,"b2":0.46,"c2":0.16,"d2":0.28,"eta":0.17},{"end":34.1,"a1":0.01,"b1":0.84,"c1":0.83,"d1":0.07,"a2":0.16,"b2":0.28,"c2":0.21,"d2":0.2,"eta":0.1},{"end":35.5,"a1":0.02,"b1":0.78,"c1":0.48,"d1":0.15,"a2":0.29,"b2":0.2,"c2":0.48,"d2":0.06,"eta":0.1},{"end":45.3,"a1":0.02,"b1":0.76,"c1":0.9,"d1":0.02,"a2":0.07,"b2":0.41,"c2":1.09,"d2":-0.03,"eta":0.1},{"end":60.3,"a1":0.02,"b1":0.73,"c1":0.92,"d1":0.03,"a2":0.05,"b2":0.45,"c2":0.48,"d2":0.07,"eta":0.1},{"end":63,"a1":0.01,"b1":0.75,"c1":0.9,"d1":0.06,"a2":0.01,"b2":0.69,"c2":0.12,"d2":0.26,"eta":0.1},{"end":85,"a1":0.02,"b1":0.61,"c1":1.11,"d1":-0.04,"a2":0.01,"b2":0.81,"c2":0.65,"d2":0.04,"eta":0.1},{"end":98.7,"a1":0.002,"b1":0.8,"c1":1.29,"d1":0.09,"a2":0.001,"b2":0.98,"c2":2.18,"d2":-0.01,"eta":0.1}],"D":[{"n":"North District Outfall","type":"W","km":26.1,"Q":13.5,"Lc":190,"Ln":49.5,"Kc":0.235,"Kn":0.18,"DO":0},{"n":"Shahadra PS","type":"W","km":27.9,"Q":3.7,"Lc":622,"Ln":69,"Kc":0.23,"Kn":0.23,"DO":0},{"n":"Main Outfall PS","type":"W","km":34.1,"Q":13.4,"Lc":261,"Ln":138,"Kc":0.21,"Kn":0.06,"DO":0},{"n":"Gulshan Ravi PS","type":"W","km":35.5,"Q":9,"Lc":270,"Ln":87,"Kc":0.27,"Kn":0.12,"DO":0},{"n":"Multan Road PS","type":"W","km":45.3,"Q":4.5,"Lc":270,"Ln":87,"Kc":0.27,"Kn":0.12,"DO":0},{"n":"Hudiara Drain","type":"W","km":60.3,"Q":11.11,"Lc":193,"Ln":90,"Kc":0.23,"Kn":0.09,"DO":0.5},{"n":"Deg Drain","type":"W","km":63,"Q":91.4,"Lc":380,"Ln":78,"Kc":0.14,"Kn":0.24,"DO":1},{"n":"QB Link Canal","type":"F","km":85,"Q":544,"Lc":7,"Ln":1,"Kc":0.2,"Kn":0.1,"DO":7.5}],"G":[{"n":"Shahadra Gauging Station","km":27}],"dm":"A","dpos":60,"DOd":7,"Lcd":2,"Lnd":1,"Kcd":0.2,"Knd":0.1,"Qmax":500};
+const Cs=T=>14.652-.41022*T+.007991*T*T-.000077774*T**3;
+const KA={od:(U,H)=>3.93*U**.5/H**1.5,ch:(U,H)=>5.026*U/H**1.67,og:(U,H)=>5.32*U**.67/H**1.85,br:(U,H)=>5.5773*U**.607/H**1.689};
+function build(){const c=S,e=[],w=[];
+ [["L","river length"],["T","water temperature"],["tgt","DO target"],["dx","calculation step"],["Qh","headwater flow"],["DOh","headwater DO"],["Lch","headwater Lc"],["Lnh","headwater Ln"],["Kch","headwater Kc"],["Knh","headwater Kn"]].forEach(a=>{if(!isFinite(c[a[0]]))e.push(a[1])});
+ if(c.L<=0||c.dx<=0||c.Qh<=0)e.push("length, step and headwater flow must be above zero");
+ if([c.DOh,c.Lch,c.Lnh,c.Kch,c.Knh].some(v=>v<0))e.push("headwater DO, Lc, Ln, Kc and Kn cannot be negative");
+ const R=[];let s=0;if(!c.R.length)e.push("at least one reach");
+ c.R.forEach((r,i)=>{const last=i==c.R.length-1,end=last?c.L:r.end,q="reach "+(i+1)+": ";
+  if(!isFinite(end))e.push(q+"end (km)");else if(!(end>s))e.push(q+"end must be beyond the previous end");else if(end>c.L)e.push(q+"end beyond the river length");
+  if(![r.a1,r.b1,r.c1,r.d1].every(isFinite))e.push(q+"velocity and depth constants");
+  if(r.eta<0)e.push(q+"eta cannot be negative");const n2=[r.a2,r.b2,r.c2,r.d2].filter(isFinite).length;if(n2>0&&n2<4)e.push(q+"second constant set incomplete");
+  R.push({...r,end,eta:isFinite(r.eta)?r.eta:0,two:n2==4});if(isFinite(end))s=end});
+ const D=[];c.D.forEach((d,i)=>{const n=[d.km,d.Q,d.Lc,d.Ln,d.Kc,d.Kn,d.DO].filter(isFinite).length;if(!n)return;
+  if(n<7)e.push("discharge "+(i+1)+" incomplete");else if(d.Q<=0||d.km<0||d.km>c.L)e.push("discharge "+(i+1)+": flow above zero, distance within the river");else if([d.Lc,d.Ln,d.Kc,d.Kn,d.DO].some(v=>v<0))e.push("discharge "+(i+1)+": DO, Lc, Ln, Kc and Kn cannot be negative");else D.push({...d,n:d.n||"Discharge "+(i+1)})});
+ const G=c.G.filter(g=>isFinite(g.km)&&g.km>=0&&g.km<=c.L).map((g,i)=>({n:g.n||"Gauge "+(i+1),km:g.km}));
+ if(isFinite(c.T)){const cs=Cs(c.T);if(c.DOh>cs||D.some(d=>d.DO>cs)||S.DOd>cs)w.push(`A DO value is above saturation (${f2(cs)} mg/L).`);if(c.T<0||c.T>40)w.push("Water temperature is outside 0 to 40 °C, where the saturation equation is valid.")}
+ return{ok:!e.length&&R.length>0,e,w,m:{...c,R,D,G}}}
+function run(m,qd){const T=m.T,cs=Cs(T),ev=m.D.map(d=>({...d})),ww=ev.filter(d=>d.type=="W").reduce((a,d)=>a+d.Q,0),L=m.L;
+ if(qd>0){const dl={Q:qd,Lc:S.Lcd,Ln:S.Lnd,Kc:S.Kcd,Kn:S.Knd,DO:S.DOd};
+  if(S.dm=="A")ev.push({...dl,km:0});else if(S.dm=="C")ev.push({...dl,km:S.dpos});
+  else ev.filter(d=>d.type=="W").forEach(d=>{const s=qd*d.Q/ww,n=d.Q+s;d.Lc=(d.Q*d.Lc+s*dl.Lc)/n;d.Ln=(d.Q*d.Ln+s*dl.Ln)/n;d.DO=(d.Q*d.DO+s*dl.DO)/n;d.Q=n})}
+ const ks=[];for(let k=0;k<L;k+=m.dx)ks.push(k);ks.push(L);ev.forEach(e=>ks.push(e.km));m.R.forEach(r=>ks.push(r.end));
+ const K=[...new Set(ks.map(x=>+x.toFixed(5)))].sort((a,b)=>a-b);
+ const ri=k=>{for(let i=0;i<m.R.length;i++)if(k<m.R[i].end)return i;return m.R.length-1},ka=KA[m.kaf]||KA.od;
+ let q=m.Qh,lc=m.Lch,ln=m.Lnh,dO=m.DOh,kc=m.Kch,kn=m.Knh,bad=-1;const rows=[];
+ const term=(k,Lx,a,t)=>Math.abs(a-k)<1e-4?k*Lx*t*Math.exp(-k*t):k*Lx/(a-k)*(Math.exp(-k*t)-Math.exp(-a*t));
+ K.forEach((k,i)=>{ev.filter(e=>Math.abs(e.km-k)<1e-6).forEach(e=>{const n=q+e.Q,a=q*lc,b=e.Q*e.Lc,a2=q*ln,b2=e.Q*e.Ln;
+   kc=a+b>0?(a*kc+b*e.Kc)/(a+b):kc;kn=a2+b2>0?(a2*kn+b2*e.Kn)/(a2+b2):kn;lc=(a+b)/n;ln=(a2+b2)/n;dO=(q*dO+e.Q*e.DO)/n;q=n});
+  const r=ri(i<K.length-1?(k+K[i+1])/2:k),h=m.R[r],u2=h.two&&isFinite(m.Qsw)&&q>=m.Qsw;
+  let U=(u2?h.a2:h.a1)*q**(u2?h.b2:h.b1),H=(u2?h.c2:h.c1)*q**(u2?h.d2:h.d1);if(!(U>0&&H>0)){if(bad<0)bad=r+1;U=1e-3;H=1e-3}
+  const row={km:k,Q:q,Lc:lc,Ln:ln,DO:dO,U,H,r:r+1};rows.push(row);
+  if(i<K.length-1){const dx=K[i+1]-k,t=dx*1000/(U*86400),e=h.eta*U/H,f=(x,th)=>(x+e)*th**(T-20),Kc=f(kc,1.047),Kn=f(kn,1.08),Ka=ka(U,H)*1.024**(T-20);
+   const D=cs-dO,De=D*Math.exp(-Ka*t)+term(Kc,lc,Ka,t)+term(Kn,ln,Ka,t);lc*=Math.exp(-Kc*t);ln*=Math.exp(-Kn*t);dO=cl(cs-De,0,cs)}});
+ let mn=1e9,at=0,below=0,an=0;rows.forEach((a,i)=>{if(a.DO<mn){mn=a.DO;at=a.km}if(i<rows.length-1){const d=rows[i+1].km-a.km;if(a.DO<m.tgt)below+=d;if(a.DO<.05)an+=d}});
+ return{rows,min:mn,at,below,an,cs,bad}}
+function dilMiss(m){const e=[];if(!(S.Qmax>0))e.push("largest dilution flow");[["DOd","DO"],["Lcd","Lc"],["Lnd","Ln"],["Kcd","Kc"],["Knd","Kn"]].forEach(a=>{if(!isFinite(S[a[0]]))e.push("dilution water "+a[1])});
+ [["DOd","DO"],["Lcd","Lc"],["Lnd","Ln"],["Kcd","Kc"],["Knd","Kn"]].forEach(a=>{if(S[a[0]]<0)e.push("dilution water "+a[1]+" cannot be negative")});if(S.dm=="C"&&!(S.dpos>=0&&S.dpos<=m.L))e.push("distance for mode C within the river");if(S.dm=="B"&&!m.D.some(d=>d.type=="W"))e.push("at least one wastewater discharge for mode B");return e}
+function dilSearch(m){const f=q=>run(m,q).min,t=m.tgt;if(f(0)>=t)return{st:"none",q:0};if(f(S.Qmax)<t)return{st:"fail",q:S.Qmax};let lo=0,hi=S.Qmax;while(hi-lo>.01){const x=(lo+hi)/2;f(x)>=t?hi=x:lo=x}return{st:"ok",q:hi}}
+let M=build(),B=null,DL=null,DR=null,DM=[],cur=0,CH={};
+function recalc(){M=build();B=DL=DR=null;DM=[];if(M.ok){B=run(M.m,0);DM=dilMiss(M.m);if(!DM.length){DR=dilSearch(M.m);DL=run(M.m,DR.q)}}render()}
+const rowAt=(R,k)=>{const r=R.rows;let i=0;while(i<r.length-2&&r[i+1].km<=k)i++;return r[i]};
+function mk(id,ds,L){CH[id]&&CH[id].destroy();CH[id]=new Chart($(id),{type:"scatter",data:{datasets:ds},options:{animation:false,maintainAspectRatio:false,scales:{x:{type:"linear",min:0,max:L,title:{display:true,text:"Distance from the upstream end (km)"}},y:{min:0,title:{display:true,text:"DO (mg/L)"}}},plugins:{legend:{position:"bottom"}}}})}
+const ln_=(l,R,c,d,sm)=>({label:l,type:"line",data:R.rows.map(a=>({x:a.km,y:a.DO})),borderColor:c,pointRadius:0,borderWidth:sm?2.5:2,borderDash:d||[],...(sm?{cubicInterpolationMode:"monotone"}:{})});
+const tl=m=>({label:"DO target",type:"line",data:[{x:0,y:m.tgt},{x:m.L,y:m.tgt}],borderColor:"#c0392b",borderDash:[6,4],pointRadius:0,borderWidth:1.5});
+const fl=(m,R)=>{const pt=(x)=>({x,y:rowAt(R,x).DO}),o={borderColor:"#fff",borderWidth:1.5,showLine:false},ds=[{...o,label:"Wastewater discharge",data:m.D.filter(d=>d.type=="W").map(d=>pt(d.km)),backgroundColor:"#e0a030",pointStyle:"triangle",pointRadius:8},{...o,label:"Fresh inflow",data:m.D.filter(d=>d.type!="W").map(d=>pt(d.km)),backgroundColor:"#0a8f8f",pointStyle:"circle",pointRadius:7}];
+ if(DR&&DR.q>0&&(S.dm=="A"||S.dm=="C")){const k=S.dm=="A"?0:S.dpos;ds.push({...o,label:"Dilution water added ("+f2(DR.q)+" m\u00b3/s)",data:[pt(k)],backgroundColor:"#1f8a4c",pointStyle:"rectRot",pointRadius:9})}
+ return ds.filter(x=>x.data.length)};
+const ol=m=>({label:"Discharges",data:m.D.map(d=>({x:d.km,y:.2})),backgroundColor:"#e0a030",pointStyle:"triangle",pointRadius:7});
+const box=e=>`<div class="v bad">Complete the Inputs tab first. Missing or invalid: ${e.slice(0,8).join("; ")}${e.length>8?"…":""}.</div>`;
+const mt=(R,m,x)=>`<div class="kv"><div><b>${f2(R.min)} mg/L</b><span>Lowest DO, at ${f2(R.at)} km</span></div><div><b>${f2(R.below)} km</b><span>River below the target (${m.tgt} mg/L)</span></div><div><b>${f2(R.an)} km</b><span>River with no oxygen</span></div>${x||""}</div>`;
+const tbl=(R,m,R2)=>{const st=Math.max(1,Math.round(2/m.dx));return"<details><summary>Profile table</summary><table><tr><th>Distance (km)</th><th>Reach</th><th class='n'>Q (m³/s)</th><th class='n'>U (m/s)</th><th class='n'>H (m)</th><th class='n'>DO (mg/L)</th>"+(R2?"<th class='n'>DO with dilution (mg/L)</th>":"")+"</tr>"+R.rows.filter((a,i)=>i%st==0||i==R.rows.length-1).map(a=>`<tr><td>${f2(a.km)}</td><td>R${a.r}</td><td class="n">${f2(a.Q)}</td><td class="n">${f2(a.U)}</td><td class="n">${f2(a.H)}</td><td class="n">${f2(a.DO)}</td>${R2?`<td class="n">${f2(rowAt(R2,a.km).DO)}</td>`:""}</tr>`).join("")+"</table></details>"};
+const dMsg=(m)=>{if(!DR)return"";const tw=m.D.filter(d=>d.type=="W").reduce((x,d)=>x+d.Q,0);const nt=" Note: dilution lowers concentrations but does not remove the pollutant load; source control and wastewater treatment are still needed.",r0=DR.st=="none"?"No dilution needed: the baseline already meets the target.":DR.st=="fail"?`The target is not reached even with ${S.Qmax} m³/s of dilution water.`:`Smallest dilution flow that keeps DO at or above ${m.tgt} mg/L: ${f2(DR.q)} m³/s (${tw>0?f2(DR.q/tw)+" times the "+f2(tw)+" m³/s of wastewater":"no wastewater flow entered"}).`;return DR.st=="none"?r0:r0+nt};
+function render(){const a=cur,m=M.m,wn=(M.w||[]).concat(B&&B.bad>0?[`Reach ${B.bad} gives zero or negative velocity or depth at some flow; check its constants.`]:[]);
+ $("warn").innerHTML=wn.map(x=>`<div class="v bad">${x}</div>`).join("");
+ if(a==2){const ok=M.ok;$("w2").classList.toggle("h",!ok);if(!ok){$("m2").innerHTML=box(M.e);$("p2").innerHTML="";return}
+  $("m2").innerHTML=mt(B,m);mk("c2",[ln_("Baseline",B,"#13607f"),tl(m),ol(m)],m.L);$("p2").innerHTML=tbl(B,m)}
+ if(a==3){const ok=M.ok&&!DM.length;$("w4").classList.toggle("h",!ok);if(!M.ok){$("m4").innerHTML=box(M.e);return}
+  if(DM.length){$("m4").innerHTML=`<div class="v bad">Enter the dilution settings above. Missing or invalid: ${DM.join("; ")}.</div>`;return}
+  $("m4").innerHTML=`<div class="v ${DR.st=="fail"?"bad":"ok"}">${dMsg(m)}</div>`+mt(DL,m,`<div><b>${f2(B.min)} mg/L</b><span>Baseline lowest DO</span></div>`);
+  mk("c4",[ln_("Baseline (no dilution)",B,"#2f7fd8",null,1),ln_("With dilution",DL,"#1f8a4c",null,1),tl(m),...fl(m,DL)],m.L)}
+ if(a==4){if(!M.ok){$("m5").innerHTML=box(M.e);$("p5").innerHTML="";return}
+  const q=DR&&DR.st!="none"?DR.q:0,tw=m.D.filter(d=>d.type=="W").reduce((x,d)=>x+d.Q,0),Z=DL||B,r=(l,x,y)=>`<tr><td>${l}</td><td class="n">${x}</td><td class="n">${y}</td></tr>`;
+  $("m5").innerHTML=(DR?`<div class="v ${DR.st=="fail"?"bad":"ok"}">${dMsg(m)}</div>`:`<div class="v bad">Dilution not calculated yet. Missing: ${DM.join("; ")}.</div>`)+`<table><tr><th>Quantity</th><th class="n">Baseline</th><th class="n">With dilution</th></tr>`+r("Lowest DO (mg/L)",f2(B.min),DL?f2(DL.min):"–")+r("Distance of lowest DO (km)",f2(B.at),DL?f2(DL.at):"–")+r("River below the target (km)",f2(B.below),DL?f2(DL.below):"–")+r("River with no oxygen (km)",f2(B.an),DL?f2(DL.an):"–")+r("Dilution flow (m³/s)","0",DL?f2(q):"–")+r("Dilution ratio (dilution flow : wastewater flow)","–",DL&&tw>0?f2(q/tw)+" : 1":"–")+r("Flow at the downstream end (m³/s)",f2(B.rows[B.rows.length-1].Q),DL?f2(DL.rows[DL.rows.length-1].Q):"–")+"</table>";
+  $("p5").innerHTML=tbl(B,m,DL)}}
+// ---- inputs ----
+const ni=(p,v,w)=>`<input type="number" step="any" data-p="${p}" value="${isFinite(v)?v:""}" >`,sel=(p,v,o)=>`<select data-s="1" data-p="${p}">${o.map(x=>`<option value="${x[0]}"${x[0]==v?" selected":""}>${x[1]}</option>`).join("")}</select>`,lb=(t,i)=>`<label><span>${t}</span>${i}</label>`;
+function drawInputs(){const c=S,P=[["L","River length (km)"],["T","Water temperature (°C)"],["tgt","DO target (mg/L)"],["dx","Calculation step Δx (km)"],["Qh","Headwater flow Q<sub>head</sub> (m³/s)"],["DOh","Headwater DO, DO<sub>head</sub> (mg/L)"],["Lch","Headwater ultimate CBOD, L<sub>c,head</sub> (mg/L)"],["Lnh","Headwater NBOD, L<sub>n,head</sub> (mg/L)"],["Kch","K<sub>c,head</sub> (1/day)"],["Knh","K<sub>n,head</sub> (1/day)"],["Qsw","Switch flow for second hydraulic set (m³/s), optional"]];
+ const grp=(t,h)=>`<div class="fgrp"><h3>${t}</h3><div class="g">${h}</div></div>`,fld=k=>lb(P.find(a=>a[0]==k)[1],ni(k,c[k]));
+ $("pg").innerHTML=grp("General",lb("River name",`<input data-s="1" data-p="name" value="${c.name}">`).replace("<label>","<label class=\"w2\">")+["L","T","tgt","dx"].map(fld).join(""))+grp("Headwater (upstream end)",["Qh","DOh","Lch","Lnh","Kch","Knh"].map(fld).join(""))+grp("Hydraulics and reaeration",fld("Qsw")+lb("Reaeration formula",sel("kaf",c.kaf,[["od","O'Connor-Dobbins"],["ch","Churchill"],["og","Owens-Gibbs"],["br","Bennett-Rathbun"]])));
+ const H=["a","b","c","d"];$("rt").innerHTML=`<tr><th rowspan="2">Reach</th><th rowspan="2">End (km)</th><th colspan="4">Below the switch flow</th><th colspan="4">At or above the switch flow (optional)</th><th rowspan="2">η (–)</th><th rowspan="2"></th></tr><tr>${H.concat(H).map(x=>`<th>${x}</th>`).join("")}</tr>`+c.R.map((r,i)=>`<tr><td>R${i+1}</td><td>${i==c.R.length-1?"river length":ni("R."+i+".end",r.end)}</td>${["a1","b1","c1","d1","a2","b2","c2","d2","eta"].map(k=>`<td>${ni("R."+i+"."+k,r[k],56)}</td>`).join("")}<td><button class="b" data-del="R.${i}">×</button></td></tr>`).join("");
+ $("dt").innerHTML=`<tr><th>Name</th><th>Type</th><th>Distance (km)</th><th>Q<sub>w</sub> (m³/s)</th><th>L<sub>c</sub> (mg/L)</th><th>L<sub>n</sub> (mg/L)</th><th>K<sub>c</sub> (1/day)</th><th>K<sub>n</sub> (1/day)</th><th>DO (mg/L)</th><th></th></tr>`+c.D.map((d,i)=>`<tr><td><input data-s="1" data-p="D.${i}.n" value="${d.n}" class="nm"></td><td>${sel("D."+i+".type",d.type,[["W","Wastewater"],["F","Fresh inflow"]])}</td>${["km","Q","Lc","Ln","Kc","Kn","DO"].map(k=>`<td>${ni("D."+i+"."+k,d[k],62)}</td>`).join("")}<td><button class="b" data-del="D.${i}">×</button></td></tr>`).join("");
+ $("gt").innerHTML=`<tr><th>Name</th><th>Distance (km)</th><th></th></tr>`+c.G.map((g,i)=>`<tr><td><input data-s="1" data-p="G.${i}.n" value="${g.n}" class="nm"></td><td>${ni("G."+i+".km",g.km)}</td><td><button class="b" data-del="G.${i}">×</button></td></tr>`).join("");
+ const df=(k,t)=>lb(t,ni(k,c[k]));
+ $("ds").innerHTML=grp("Where and how much",lb("Mode",sel("dm",c.dm,[["A","A: at the upstream end"],["B","B: shared over wastewater discharges"],["C","C: at one distance"]])).replace("<label>","<label class=\"w2\">")+df("dpos","Distance for mode C (km)")+df("Qmax","Largest flow to try, Q<sub>dil,max</sub> (m³/s)")+`<label><span>&nbsp;</span><button class="b" id="c0">Mode C at the lowest-DO point</button></label>`)+grp("Dilution water quality",df("DOd","DO of dilution water (mg/L)")+df("Lcd","L<sub>c,dil</sub> (mg/L)")+df("Lnd","L<sub>n,dil</sub> (mg/L)")+df("Kcd","K<sub>c,dil</sub> (1/day)")+df("Knd","K<sub>n,dil</sub> (1/day)"))}
+document.addEventListener("input",e=>{const t=e.target,p=t.dataset.p;if(!p)return;const k=p.split("."),l=k.pop(),o=k.reduce((a,b)=>a[b],S);o[l]=t.dataset.s?t.value:t.value===""?NaN:+t.value;recalc()});
+document.addEventListener("click",e=>{const t=e.target,d=t.dataset;if(d.add){S[d.add].push({R:newR,D:newD,G:newG}[d.add]());drawInputs();recalc()}
+ if(d.del){const[a,i]=d.del.split(".");S[a].splice(+i,1);drawInputs();recalc()}if(d.go!=null)go(+d.go);
+ if(t.id=="c0"&&B){S.dm="C";S.dpos=+B.at.toFixed(1);drawInputs();recalc()}});
+const TN=["Map","Inputs","DO calculation","Dilution","Results"];$("tabs").innerHTML=TN.map((t,i)=>`<button data-go="${i}">${i+1}. ${t}</button>`).join("");
+TN.forEach((_,i)=>$("nv"+i).innerHTML=(i?`<button class="b" data-go="${i-1}">Back</button>`:"<span></span>")+(i<4?`<button data-go="${i+1}">Next: ${TN[i+1]}</button>`:`<button data-go="0">Start over</button>`));
+function go(i){cur=i;TN.forEach((_,j)=>{$("t"+j).classList.toggle("h",j!=i);$("tabs").children[j].classList.toggle("on",j==i)});$(i==4?"slot4":"slot0").appendChild($("mapw"));render();if(i==0||i==4)sz();window.scrollTo(0,0)}
+// ---- map ----
+// ---- map (taken from model 1): fixed Ravi geometry, reaches and stations
+const KM=98.7,RC=[[0,26.1],[26.1,27.9],[27.9,34.1],[34.1,35.5],[35.5,45.3],[45.3,60.3],[60.3,63],[63,85],[85,98.7]];
+const RST=[["North District Outfall",26.1,13.5,190,49.5,.235,.18,0],["Shahadra PS",27.9,3.7,622,69,.23,.23,0],["Main Outfall PS",34.1,13.4,261,138,.21,.06,0],["Gulshan Ravi PS",35.5,9,270,87,.27,.12,0],["Multan Road PS",45.3,4.5,270,87,.27,.12,0],["Hudiara Drain",60.3,11.11,193,90,.23,.09,.5],["Deg Drain",63,91.4,380,78,.14,.24,1],["QB Link Canal",85,544,7,1,.2,.1,7.5]].map(w=>({n:w[0],km:w[1],Q:w[2],Lc:w[3],Ln:w[4],Kc:w[5],Kn:w[6],DO:w[7]}));
+const cv=$("map"),cx=cv.getContext("2d"),CS=.86,tip=$("tip");
+const PK=[[61.6,25.2],[62.3,25.1],[63.5,25.35],[64.7,25.2],[66.4,25.45],[67.2,24.85],[67.5,24.1],[68.2,23.7],[69.5,24.3],[70.3,25.2],[70,26.3],[70.2,27.4],[71,27.9],[72.5,28.9],[73.4,29.9],[74,30.2],[74.6,31.05],[74.6,31.7],[74.7,32.3],[75.3,32.6],[75,33],[74,34.3],[74.3,34.9],[75.5,35.8],[76.9,35.6],[76.2,36.4],[75,37],[74,36.8],[72.8,36.9],[71.5,36.9],[71.2,36],[71.6,35.3],[71,34.6],[70.1,33.9],[69.5,33],[69.4,31.7],[68.4,31.7],[67.8,31.5],[66.4,30.9],[66.2,29.8],[64.4,29.5],[62.5,29.4],[61.6,29.8],[60.9,29.8],[61.6,28],[62.7,28.3],[62.8,26.8]];
+const RV={Indus:[[77,35.1],[75.6,35.5],[74.6,35.1],[73,35],[72.7,34],[71.9,33],[71.5,32.5],[70.9,31.8],[70.8,30.5],[69.7,28.4],[68.9,27.7],[68.4,25.4],[67.6,24.3]],Chenab:[[75,33],[74.2,32.5],[73.8,32.1],[72.2,31.2],[71.2,30.4],[70.5,29]],Jhelum:[[74,34],[73.4,32.9],[72.2,32.1],[72.1,31.2]],Sutlej:[[74.6,30.95],[73.5,30.3],[72.5,29.7],[71.7,29.4],[70.5,28.9]]};
+const CT=[["Lahore",74.35,31.55],["Islamabad",73.05,33.7],["Peshawar",71.57,34],["Quetta",67,30.2],["Karachi",67,24.86],["Multan",71.47,30.2],["Faisalabad",73.1,31.4],["Hyderabad",68.37,25.4]],NB=[["AFGHANISTAN",66.5,33.5],["IRAN",61.5,31],["INDIA",76,28.3],["CHINA",76.5,36.6],["Arabian Sea",65.2,23.5]];
+const NP=196,RP=[];for(let i=0;i<=NP;i++){const k=i/NP*98.7,f=i/NP,o=.022*Math.sin(k*.33)+.012*Math.sin(k*.87+1);RP.push([74.27-.39*f+o*.72,31.63-.41*f-o*.69])}
+const Ld=()=>KM,kp=k=>{const x=cl(k/Ld(),0,1)*NP,i=Math.min(NP-1,Math.floor(x)),f=x-i;return[RP[i][0]+(RP[i+1][0]-RP[i][0])*f,RP[i][1]+(RP[i+1][1]-RP[i][1])*f]};
+const V={lo:69.5,la:30.3,s:34,r:0,d3:false},TG={lo:69.5,la:30.3,s:34};
+function P(lo,la,st){st=st||V;let x=(lo-st.lo)*CS*st.s,y=-(la-st.la)*st.s;if(V.d3){const c=Math.cos(V.r),s=Math.sin(V.r);[x,y]=[x*c-y*s,x*s+y*c];y*=.5}return[cv.width/2+x,cv.height/2+y]}
+function Q_(px,py,st){st=st||V;let x=px-cv.width/2,y=py-cv.height/2;if(V.d3){y/=.5;const c=Math.cos(-V.r),s=Math.sin(-V.r);[x,y]=[x*c-y*s,x*s+y*c]}return[st.lo+x/(CS*st.s),st.la-y/st.s]}
+function sz(){const w=cv.clientWidth;if(w&&cv.width!=w)cv.width=w;if(cv.height!=540)cv.height=540}
+function path(pl,close){cx.beginPath();pl.forEach((p,i)=>{const[x,y]=P(p[0],p[1]);i?cx.lineTo(x,y):cx.moveTo(x,y)});close&&cx.closePath()}
+const showR=()=>cur==4&&DL&&$("sd").checked?DL:B;let LO=0,HI=9;const doc=v=>`hsl(${cl((v-LO)/((HI-LO)||1),0,1)*120},75%,42%)`; // lowest DO = red (0), highest DO = green (120)
+function rng(){const a=[B,DL].filter(x=>x&&x.rows&&x.rows.length).flatMap(r=>r.rows.map(x=>x.DO)).filter(isFinite);if(!a.length){LO=0;HI=9;return}LO=Math.min(...a);HI=Math.max(...a);if(HI-LO<.5){const m=(HI+LO)/2;LO=m-.25;HI=m+.25}} // 0 = red, saturation = green
+
+const segs=()=>RC;
+function ST(){return[{n:"Ravi Siphon (start)",km:0,k:"e"},{n:"Shahadra Gauging Station",km:27,k:"g"},...RST.map((d,i)=>({n:d.n,km:d.km,k:i<7?"o":"f",d})),{n:"Balloki Headworks",km:KM,k:"e"}]}
+function sym(k,x,y,r){cx.strokeStyle="#fff";cx.lineWidth=1.6;cx.beginPath();
+ if(k=="g"){cx.rect(x-r,y-r,2*r,2*r);cx.fillStyle="#13607f"}else if(k=="o"){cx.moveTo(x,y+r*1.1);cx.lineTo(x-r*1.1,y-r*.9);cx.lineTo(x+r*1.1,y-r*.9);cx.closePath();cx.fillStyle="#c2570c"}else if(k=="f"){cx.arc(x,y,r,0,7);cx.fillStyle="#0a8f8f"}else{cx.moveTo(x,y-r*1.2);cx.lineTo(x+r,y);cx.lineTo(x,y+r*1.2);cx.lineTo(x-r,y);cx.closePath();cx.fillStyle="#14262e"}
+ cx.fill();cx.stroke()}
+let LB=[],PL=[];
+const lab=(t,x,y,pr,font,col,ctr)=>LB.push({t,x,y,pr,font,col,ctr});
+function flush(){LB.sort((a,b)=>b.pr-a.pr);LB.forEach(l=>{cx.font=l.font;const w=cx.measureText(l.t).width+4,h=14,cand=l.ctr?[[-w/2,5]]:[[9,-4],[9,17],[-9-w,-4],[-9-w,17],[-w/2,-12],[-w/2,26]];
+ for(const[dx,dy]of cand){const bx=l.x+dx,by=l.y+dy-11;if(bx<2||by<2||bx+w>cv.width-2||by+h>cv.height-2)continue;if(PL.some(p=>bx<p[0]+p[2]&&bx+w>p[0]&&by<p[1]+p[3]&&by+h>p[1]))continue;PL.push([bx,by,w,h]);
+  if(!l.ctr&&Math.abs(dy)>8){cx.strokeStyle="rgba(20,38,46,.5)";cx.lineWidth=1;cx.beginPath();cx.moveTo(l.x,l.y);cx.lineTo(bx+w/2,dy<0?by+h:by);cx.stroke()}
+  cx.textAlign="left";cx.lineWidth=3;cx.strokeStyle="rgba(255,255,255,.9)";cx.strokeText(l.t,bx+2,by+11);cx.fillStyle=l.col;cx.fillText(l.t,bx+2,by+11);break}});LB=[];PL=[]}
+function draw(t){requestAnimationFrame(draw);if(cur!=0&&cur!=4)return;sz();rng();const W_=cv.width,H_=cv.height,R=showR(),k=.16;
+ V.s*=Math.pow(TG.s/V.s,k);V.lo+=(TG.lo-V.lo)*k;V.la+=(TG.la-V.la)*k;
+ cx.fillStyle="#bcdcec";cx.fillRect(0,0,W_,H_);cx.lineJoin="round";
+ if(V.d3)for(let d=12;d>0;d-=2){cx.save();cx.translate(0,d);path(PK,1);cx.fillStyle=d>6?"#4d6b57":"#5d7d67";cx.fill();cx.restore()}
+ path(PK,1);const g=cx.createLinearGradient(0,P(0,37)[1],0,P(0,24)[1]);g.addColorStop(0,"#cdbd9c");g.addColorStop(.35,"#b9d3a6");g.addColorStop(1,"#a8d6b7");cx.fillStyle=g;cx.fill();cx.strokeStyle="#4d7a5c";cx.lineWidth=1.5;cx.stroke();
+ if(V.d3){cx.save();path(PK,1);cx.clip();for(let i=0;i<60;i++){const[x,y]=P(71+((i*37)%50)/10,34+((i*53)%30)/10);cx.beginPath();cx.moveTo(x-9,y+5);cx.lineTo(x,y-9);cx.lineTo(x+9,y+5);cx.fillStyle="rgba(90,75,55,.35)";cx.fill()}cx.restore()}
+ cx.strokeStyle="#5fa8d3";for(const n in RV){path(RV[n]);cx.lineWidth=n=="Indus"?Math.max(2,V.s/40):Math.max(1,V.s/70);cx.stroke()}
+ NB.forEach(n=>{const[x,y]=P(n[1],n[2]);lab(n[0],x,y,2,"italic 12px sans-serif","#4a5a60",1)});
+ CT.forEach(c=>{const[x,y]=P(c[1],c[2]);cx.fillStyle="#14262e";cx.beginPath();cx.arc(x,y,2.5,0,7);cx.fill();PL.push([x-3,y-3,6,6]);lab(c[0],x,y,5,"12px sans-serif","#14262e")});
+ // segmented river
+ const sg=segs(),w=Math.max(4,Math.min(16,V.s/40));cx.lineCap="butt";
+ sg.forEach((s,i)=>{const n=Math.max(4,Math.ceil((s[1]-s[0])/Ld()*NP)),pts=[];for(let j=0;j<=n;j++)pts.push(P(...kp(s[0]+(s[1]-s[0])*j/n)));
+  cx.strokeStyle="#10303c";cx.lineWidth=w+3;cx.beginPath();pts.forEach((p,j)=>j?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.stroke();
+  cx.lineWidth=w;for(let j=0;j<n;j++){cx.strokeStyle=R?doc(rowAt(R,s[0]+(s[1]-s[0])*(j+.5)/n).DO):"#3a8fc4";cx.beginPath();cx.moveTo(pts[j][0],pts[j][1]);cx.lineTo(pts[j+1][0],pts[j+1][1]);cx.stroke()}
+  if(i>0){const a=P(...kp(s[0]-.01*Ld())),b=P(...kp(s[0]+.01*Ld())),dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,m=P(...kp(s[0])),nx=-dy/d*(w/2+6),ny=dx/d*(w/2+6);cx.strokeStyle="#fff";cx.lineWidth=4;cx.beginPath();cx.moveTo(m[0]-nx,m[1]-ny);cx.lineTo(m[0]+nx,m[1]+ny);cx.stroke();cx.strokeStyle="#10303c";cx.lineWidth=2;cx.stroke()}
+  if(V.s>90&&sg.length>1){const m=P(...kp((s[0]+s[1])/2));lab("R"+(i+1),m[0],m[1],8,"700 12px sans-serif","#10303c")}});
+ const u=B?Math.log2(B.rows[0].Q+1)/2:1,ph=(t/1000)*(2+u),np=48;for(let i=0;i<np;i++){const[x,y]=P(...kp((ph+i*Ld()/np)%Ld()));cx.fillStyle="rgba(255,255,255,.9)";cx.beginPath();cx.arc(x,y,Math.max(1.4,Math.min(4,V.s/120)),0,7);cx.fill()}
+ const nm="River Ravi study reach (98.7 km)";if(V.s<120){const[x,y]=P(...kp(Ld()/2));cx.strokeStyle="#c0392b";cx.lineWidth=2;cx.beginPath();cx.arc(x,y,14,0,7);cx.stroke();lab(nm+": zoom in",x,y,9,"600 12px sans-serif","#c0392b")}
+ const z=V.s>240,sr=z?7:4;ST().forEach(s=>{const[x,y]=P(...kp(s.km));s.sx=x;s.sy=y;sym(s.k,x,y,sr);PL.push([x-sr-2,y-sr-2,2*sr+4,2*sr+4]);if(z)lab(s.n,x,y,s.k=="e"?10:9,"600 12px sans-serif","#14262e")});
+ flush();
+ if(cur==4){const t=!$("sd").checked?"Baseline: no dilution":DR?(DR.st=="ok"?"With dilution: "+f2(DR.q)+" m³/s of clean water":DR.st=="none"?"No dilution needed: baseline meets the target":"Target not reached even at "+f2(DR.q)+" m³/s"):"Dilution not calculated: showing baseline";cx.font="600 12px sans-serif";const bw=cx.measureText(t).width+20;cx.fillStyle="#0a3a66";cx.fillRect(W_-bw-8,8,bw,26);cx.fillStyle="#fff";cx.textAlign="left";cx.fillText(t,W_-bw+2,25)}
+ cx.fillStyle="rgba(255,255,255,.88)";cx.fillRect(W_-178,H_-112,170,104);cx.textAlign="left";cx.font="600 11px sans-serif";cx.fillStyle="#14262e";cx.fillText("Model DO (mg/L)",W_-170,H_-96);for(let i=0;i<=7;i++){cx.fillStyle=doc(LO+(i/7)*(HI-LO));cx.fillRect(W_-170+i*20,H_-90,20,9)}
+ cx.font="10px sans-serif";cx.fillStyle="#14262e";cx.fillText(f2(LO)+" low (red)",W_-170,H_-72);cx.textAlign="right";cx.fillText(f2(HI)+" high (green)",W_-12,H_-72);cx.textAlign="left";
+ [["g","Gauge"],["o","Wastewater outfall"],["f","Fresh inflow"],["e","River end"]].forEach((a,i)=>{sym(a[0],W_-166+(i%2)*84,H_-56+Math.floor(i/2)*22,5);cx.fillStyle="#14262e";cx.font="11px sans-serif";cx.fillText(a[1],W_-156+(i%2)*84-(i%2?2:0),H_-52+Math.floor(i/2)*22)})}
+requestAnimationFrame(draw);
+const fly=(lo,la,s)=>{TG.lo=lo;TG.la=la;TG.s=s};
+$("zr").onclick=()=>fly(74.07,31.43,1000);$("zp").onclick=()=>{V.r=0;$("rot").value=0;fly(69.5,30.3,34)};
+$("b3").onclick=()=>{V.d3=!V.d3;$("b3").textContent=V.d3?"2D view":"3D view";$("rl").classList.toggle("h",!V.d3)};$("rot").oninput=e=>V.r=+e.target.value*Math.PI/180;
+cv.addEventListener("wheel",e=>{e.preventDefault();const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,a=Q_(px,py,TG);TG.s=cl(TG.s*(e.deltaY<0?1.25:.8),20,6000);const b=Q_(px,py,TG);TG.lo+=a[0]-b[0];TG.la+=a[1]-b[1]},{passive:false});
+let dr=null;cv.addEventListener("pointerdown",e=>{dr=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor="grabbing"});
+cv.addEventListener("pointerup",()=>{dr=null;cv.style.cursor="grab"});
+cv.addEventListener("pointermove",e=>{const rc=cv.getBoundingClientRect(),px=e.clientX-rc.left,py=e.clientY-rc.top;
+ if(dr){const a=Q_(px,py),b=Q_(px-(e.clientX-dr[0]),py-(e.clientY-dr[1])),dl=b[0]-a[0],dd=b[1]-a[1];V.lo+=dl;V.la+=dd;TG.lo+=dl;TG.la+=dd;dr=[e.clientX,e.clientY];tip.style.display="none";return}
+ let best=null,bd=14;ST().forEach(s=>{if(s.sx==null)return;const d=Math.hypot(s.sx-px,s.sy-py);if(d<bd){bd=d;best=s}});
+ const R=showR(),ty={g:"Gauging station",o:"Wastewater outfall",f:"Fresh inflow",e:"River end"};let h="";
+ const info=km=>{if(!R)return"<br>Complete the inputs to see model values.";const a=rowAt(R,km);return`<br>River here: Q ${f2(a.Q)} m³/s, U ${f2(a.U)} m/s, H ${f2(a.H)} m<br><b>Model DO ${f2(a.DO)} mg/L</b> ${a.DO<S.tgt?"(below target)":"(meets target)"}`};
+ const rch=km=>{const s=segs();let i=s.findIndex(x=>km<x[1]);if(i<0)i=s.length-1;return i};
+ if(best){const d=best.d,i=rch(best.km);h=`<b>${best.n}</b><br>${ty[best.k]} · ${f2(best.km)} km · Reach R${i+1}${d?`<br>Q<sub>w</sub> ${d.Q} m³/s · L<sub>c</sub> ${d.Lc}, L<sub>n</sub> ${d.Ln} mg/L<br>K<sub>c</sub> ${d.Kc}, K<sub>n</sub> ${d.Kn} 1/day · DO ${d.DO} mg/L`:""}${info(best.km)}`}
+ else{let bi=-1;bd=10;for(let i=0;i<=NP;i++){const[x,y]=P(RP[i][0],RP[i][1]),d=Math.hypot(x-px,y-py);if(d<bd){bd=d;bi=i}}
+  if(bi>=0){const km=bi/NP*Ld(),s=segs(),i=rch(km),a=s[i];let t=0,n=0;if(R)R.rows.forEach(r=>{if(r.km>=a[0]&&r.km<=a[1]){t+=r.DO;n++}});h=`<b>River Ravi: reach R${i+1}</b><br>${f2(a[0])} to ${f2(a[1])} km (${f2(a[1]-a[0])} km)${n?`<br>Mean model DO ${f2(t/n)} mg/L`:""}${info(km)}`}}
+ if(!h){tip.style.display="none";return}tip.innerHTML=h;tip.style.display="block";tip.style.left=Math.min(px+14,cv.clientWidth-280)+"px";tip.style.top=Math.max(4,py-10)+"px"});
+drawInputs();recalc();go(0);
+</script></main></body></html>
